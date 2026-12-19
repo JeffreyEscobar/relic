@@ -1,0 +1,53 @@
+→ find_customers {"status": "credit_hold", "limit": 50}
+  ✓ {
+→ describe_table {"table": "ORDHDR"}
+  ✓ {
+→ describe_table {"table": "CUSTMAST"}
+  ✓ {
+→ describe_table {"table": "ORDLIN"}
+  ✓ {
+→ run_sql {"query": "SELECT c.CUST_NO, TRIM(c.CUST_NM) nm, COUNT(DISTINCT 
+h.ORD_NO) n_ord,\n SUM(CASE WHEN h.STAT_CD='O' THEN 1 ELSE 0 END) lines_open,\n 
+GROUP_CONCAT(DISTINCT h.ORD_NO || ':' || h.STAT_CD) ords,\n 
+SUM(l.QTY_ORD*l.UNIT_PRC) tot_c, SUM((l.QTY_ORD-l.QTY_SHP)*l.UNIT_PRC) unshp_c, 
+c.CR_LMT\nFROM CUSTMAST c JOIN ORDHDR h ON h.CUST_NO=c.CUST_NO LEFT JOIN ORDLIN 
+l ON l.ORD_NO=h.ORD_NO\nWHERE c.STAT_CD='H' AND h.STAT_CD IN ('O','B')\nGROUP BY
+c.CUST_NO ORDER BY unshp_c DESC", "max_rows": 50}
+  ✓ {
+→ run_sql {"query": "SELECT '['||h.STAT_CD||']' s, COUNT(*) FROM ORDHDR h JOIN 
+CUSTMAST c ON c.CUST_NO=h.CUST_NO WHERE TRIM(c.STAT_CD)='H' GROUP BY h.STAT_CD"}
+  ✓ {
+╭─────────────────────────────────── answer ───────────────────────────────────╮
+│ Seven of the 14 customers on credit hold still have unfilled orders. None of │
+│ those orders is open; all 8 are **backordered**. Together they're worth      │
+│ **$4,267.57 in unshipped goods**, out of **$8,032.03** in total order value. │
+│                                                                              │
+│ | Customer | Order(s) | Order value | Still unshipped |                      │
+│ |---|---|---|---|                                                            │
+│ | 005150 Northern Electric Motor Corp (Dayton, OH) | 102038 | $2,375.24 |    │
+│ $2,239.72 |                                                                  │
+│ | 009550 Valley Foundry Co (Columbus, OH) | 103906 | $3,964.92 | $1,337.29 | │
+│ | 001616 Eagle Welding LLC (Wheeling, WV) | 100489, 100496 | $608.64 |       │
+│ $341.71 |                                                                    │
+│ | 009002 United Plastics Corp (Louisville, KY) | 103665 | $524.62 | $266.87  │
+│ |                                                                            │
+│ | 002416 Allied Machine Co (Pittsburgh, PA) | 100843 | $369.70 | $36.97 |    │
+│ | 005801 Fortune Welding Inc (Pittsburgh, PA) | 102353 | $144.56 | $36.14 |  │
+│ | 004759 Tri-State Fabrication Inc (Louisville, KY) | 101875 | $44.35 |      │
+│ $8.87 |                                                                      │
+│ | **Total** | **8 orders** | **$8,032.03** | **$4,267.57** |                 │
+│                                                                              │
+│ - **What "owe" means here:** The database has no invoice or payment records, │
+│ so I can't show what these customers actually owe. These figures are the     │
+│ value of their backordered orders.                                           │
+│   - "Still unshipped" is the backordered quantity times the unit price.      │
+│   - "Order value" is the full value of those orders. It includes $3,764.46   │
+│ already shipped on them, which may have been billed already.                 │
+│ - **Not included:** Credit-hold customers also have 17 orders with "on hold" │
+│ status. I left these out because you asked only about open and backordered   │
+│ orders. I can add them if you want.                                          │
+│                                                                              │
+│ **Based on:** the customer master (accounts with status "credit hold") and   │
+│ the order headers and lines for orders with status open or backordered.      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+6 tool calls, 5 model turns, 20419 in / 1915 out tokens, 17.8s
